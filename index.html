@@ -65,19 +65,20 @@ button.s{background:none;border:1px solid var(--bd);color:var(--tx);width:auto;p
 
 <section class="c" id="gifts">
   <h2>🎁 Sugestões de presente</h2>
-  <p>O que vale é o carinho! Mas, se quiser uma ajudinha, o chefinho sugere:</p>
-  <div class="gift-buttons">
-    <button type="button" class="gift" id="giftClothes">👔 Roupas</button>
-    <button type="button" class="gift" id="giftToys">🧸 Brinquedos</button>
+  <p>O que vale é o carinho! Se quiser, escolha uma opção:</p>
+  <div class="gift-buttons gift-grid">
+    <button type="button" class="gift" data-gift="roupa">👔<br>Roupa</button>
+    <button type="button" class="gift" data-gift="brinquedo">🧸<br>Brinquedo</button>
+    <button type="button" class="gift" data-gift="outro">🎁<br>Outro</button>
+    <button type="button" class="gift" data-gift="pix">💛<br>Pix</button>
   </div>
-  <div class="gift-detail" id="giftDetail" aria-live="polite">Escolha uma das opções para ver a sugestão do chefinho.</div>
+  <label id="giftDetailsLabel" style="display:none">Detalhes (opcional)
+    <input id="giftDetails" maxlength="200" placeholder="Conte um pouco mais">
+  </label>
+  <p class="m" id="giftDetail" aria-live="polite">Você pode escolher uma opção; ela será enviada junto com sua confirmação.</p>
 </section>
 
 <div class="c" id="ok" role="status"></div>
-<div class="c" id="h" style="display:none"><h2>👑 Painel do anfitrião</h2>
-  <div class="t"><div><b id="t1">0</b>pessoas</div><div><b id="t2">0</b>respostas</div><div><b id="t3">0</b>não vão</div></div>
-  <div id="ls"></div><button class="s" id="cp" style="margin-top:12px">Copiar lista</button>
-</div>
 </main>
 <style>
 .floating-cta.is-hidden{display:none}
@@ -90,23 +91,35 @@ button.s{background:none;border:1px solid var(--bd);color:var(--tx);width:auto;p
 @media(max-width:600px){.floating-cta{right:14px;bottom:14px;max-width:220px;padding:12px 14px}.attendance-buttons{flex-direction:column}}
 .map-wrap{overflow:hidden;border-radius:12px;margin-top:12px;border:1px solid var(--bd);height:260px}
 .map-wrap iframe{width:100%;height:100%;border:0}
-.gift-buttons{display:flex;gap:10px}.gift-buttons button{flex:1;background:#101c2e;color:#fff}
-.gift-detail{margin-top:12px;padding:12px;background:var(--bg);border-radius:10px;min-height:48px}
+.gift-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.gift-buttons button{min-height:88px;margin:0;background:#101c2e;color:#fff;border:2px solid transparent}.gift-buttons button.selected{border-color:#c9a227;box-shadow:0 0 0 2px #c9a22755}.gift-detail{margin-top:12px;padding:12px;background:var(--bg);border-radius:10px;min-height:48px}
 .companions-head{margin-top:16px}.companion-row{display:flex;gap:8px;align-items:center;margin-top:8px}
 .companion-row input{min-width:0;flex:1}.companion-row .remove{flex:0 0 auto;width:auto;margin:0;padding:8px 10px;background:#8d2933;color:white}
 .add-btn{background:#e8eef7;color:#0b1f3a;border:1px dashed #7890ad}
 button:disabled{opacity:.6;cursor:wait}
-@media(max-width:380px){.gift-buttons{flex-direction:column}.companion-row{align-items:stretch}}
+@media(max-width:380px){.companion-row{align-items:stretch}}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const $=i=>document.getElementById(i);let col=null,rows=[],companionCount=0,attendance=null;
+const $=i=>document.getElementById(i);
+
+// CONFIGURAÇÃO DO SUPABASE
+const SUPABASE_URL = "https://innvwcztefghqgaxgrgr.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_ZG4kfedxWgP9dc19KqRFIw_Vnyx4cnL";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let companionCount=0, attendance=null, selectedGift=null;
+
 function addCompanion(value=""){
   companionCount++;
   const row=document.createElement("div");row.className="companion-row";
-  const input=document.createElement("input");input.type="text";input.maxLength=60;input.placeholder="Nome do acompanhante";input.value=value;input.className="companion-name";input.setAttribute("aria-label","Nome do acompanhante");
-  const remove=document.createElement("button");remove.type="button";remove.className="remove";remove.textContent="Remover";remove.onclick=()=>row.remove();
+  const input=document.createElement("input");input.type="text";input.maxLength=60;
+  input.placeholder="Nome do acompanhante";input.value=value;input.className="companion-name";
+  input.setAttribute("aria-label","Nome do acompanhante");
+  const remove=document.createElement("button");remove.type="button";remove.className="remove";
+  remove.textContent="Remover";remove.onclick=()=>row.remove();
   row.append(input,remove);$("companions").append(row);input.focus();
 }
+
 $("jump").onclick=()=>$("f").scrollIntoView({behavior:"smooth",block:"start"});
 const heroImage=document.querySelector("main > img");
 if(heroImage && "IntersectionObserver" in window){
@@ -120,52 +133,79 @@ if(heroImage && "IntersectionObserver" in window){
     $("jump").classList.toggle("is-hidden",r.bottom<=0 || r.top>=window.innerHeight);
   },{passive:true});
 }
+
 $("addCompanion").onclick=()=>addCompanion();
-$("giftClothes").onclick=()=>{$("giftDetail").textContent="👕 Sugestão do chefinho: roupas no tamanho 3/4.";};
-$("giftToys").onclick=()=>{$("giftDetail").textContent="🧸 Sugestão do chefinho: brinquedos adequados para a idade de 1 ano.";};
-function chooseAttendance(value){attendance=value;$("yesBtn").setAttribute("aria-pressed",String(value==="sim"));$("noBtn").setAttribute("aria-pressed",String(value==="nao"));$("companionsArea").style.display=value==="sim"?"block":"none";}
+
+function chooseAttendance(value){
+  attendance=value;
+  $("yesBtn").setAttribute("aria-pressed",String(value==="sim"));
+  $("noBtn").setAttribute("aria-pressed",String(value==="nao"));
+  $("companionsArea").style.display=value==="sim"?"block":"none";
+}
 $("yesBtn").onclick=()=>chooseAttendance("sim");
 $("noBtn").onclick=()=>chooseAttendance("nao");
 $("companionsArea").style.display="none";
-function ui(){
-  const yes=rows.filter(r=>r.st==="sim");
-  const people=yes.reduce((sum,r)=>sum+1+(r.companions||[]).length,0);
-  $("t1").textContent=people;$("t2").textContent=rows.length;$("t3").textContent=rows.length-yes.length;
-  const L=$("ls");L.textContent="";
-  if(!rows.length){L.innerHTML='<p class="m">Ninguém respondeu ainda.</p>';return}
-  rows.forEach(r=>{
-    const d=document.createElement("div");d.className="i";const a=document.createElement("div"),b=document.createElement("div");
-    const title=document.createElement("b");title.textContent=(r.st==="sim"?"✅ ":"❌ ")+r.n;a.append(title);
-    const detail=document.createElement("div");detail.className="m";
-    detail.textContent=(r.phone?"Tel.: "+r.phone+" · ":"")+(r.st==="sim"?"Acompanhantes: "+((r.companions||[]).join(", ")||"nenhum"):"Não poderá comparecer");
-    a.append(detail);
-    const x=document.createElement("button");x.className="s";x.textContent="Remover";
-    x.onclick=()=>{if(col){col.doc(r.id).delete()}};
-    b.append(x);d.append(a,b);L.append(d);
+
+// Opções de presente: o valor selecionado será salvo no campo "presente".
+document.querySelectorAll("[data-gift]").forEach(button=>{
+  button.addEventListener("click",()=>{
+    selectedGift=button.dataset.gift;
+    document.querySelectorAll("[data-gift]").forEach(b=>b.classList.toggle("selected",b===button));
+    $("giftDetailsLabel").style.display=(selectedGift==="outro" || selectedGift==="pix")?"block":"none";
+    const messages={
+      roupa:"👔 Opção selecionada: Roupa. Sugestão: tamanho 3/4.",
+      brinquedo:"🧸 Opção selecionada: Brinquedo. Sugestão: brinquedos adequados para 1 ano.",
+      outro:"🎁 Opção selecionada: Outro. Se quiser, conte qual será o presente.",
+      pix:"💛 Opção selecionada: Pix. Os dados para transferência podem ser combinados com a família."
+    };
+    $("giftDetail").textContent=messages[selectedGift];
   });
+});
+
+function done(message){
+  $("f").style.display="none";
+  $("ok").style.display="block";
+  $("ok").textContent=message;
 }
-$("cp").onclick=()=>{
-  const t=rows.filter(r=>r.st==="sim").map(r=>r.n+" ("+[r.n,...(r.companions||[])].join(", ")+") · "+(r.phone||"sem telefone")).join("\n");
-  navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>{$("cp").textContent="Copiado!"},()=>{});
-};
-function done(m){$("f").style.display="none";$("ok").style.display="block";$("ok").textContent=m}
+
 $("go").onclick=async()=>{
-  const n=$("n").value.trim(),phone=$("ph").value.trim(),st=attendance;
-  const companions=[...document.querySelectorAll(".companion-name")].map(x=>x.value.trim()).filter(Boolean);
-  if(!n){$("er").textContent="Digite seu nome.";return}
-  if(!st){$("er").textContent="Escolha uma das opções de presença.";return}
-  if(!phone){$("er").textContent="Informe seu telefone para contato.";return}
-  if(st==="sim"&&document.querySelectorAll(".companion-name").length&&!companions.length){$("er").textContent="Preencha o nome do acompanhante ou remova o campo.";return}
-  if(!col){$("er").textContent="Não foi possível enviar agora. Peça ao anfitrião o link de confirmação atualizado.";return}
-  const o={n,phone,st,companions:st==="sim"?companions:[],ad:st==="sim"?1+companions.length:0,ch:0,at:Date.now()};
+  const nome=$("n").value.trim();
+  const telefone=$("ph").value.trim();
+  const acompanhantesNomes=[...document.querySelectorAll(".companion-name")]
+    .map(x=>x.value.trim()).filter(Boolean);
+
+  $("er").textContent="";
+  if(!nome){$("er").textContent="Digite seu nome.";return;}
+  if(!attendance){$("er").textContent="Escolha uma das opções de presença.";return;}
+  if(!telefone){$("er").textContent="Informe seu telefone para contato.";return;}
+  if(attendance==="sim" &&
+     document.querySelectorAll(".companion-name").length>acompanhantesNomes.length){
+    $("er").textContent="Preencha o nome do acompanhante ou remova o campo vazio.";return;
+  }
+
+  const payload={
+    nome,
+    telefone,
+    presenca:attendance,
+    acompanhantes:attendance==="sim"?acompanhantesNomes.length:0,
+    acompanhantes_nomes:attendance==="sim"?acompanhantesNomes.join(", "):null,
+    presente:selectedGift,
+    detalhes_presente:$("giftDetails").value.trim() || null
+  };
+
   $("go").disabled=true;
-  try{await col.add(o);done(st==="sim"?"Presença confirmada! O chefão já está te esperando. 💙👑":"Obrigado por avisar! Sentiremos sua falta. 💙")}
-  catch(e){$("er").textContent="Não consegui salvar. Tente novamente ou avise o anfitrião.";$("go").disabled=false}
-};
-(async()=>{
+  $("go").textContent="Enviando...";
   try{
-    const u=await claude.use("user"),db=await claude.use("db");if(!db)return;col=db.collection("rsvps");
-    if(u&&await u.isOwner()){$("h").style.display="block";col.orderBy("at","desc").onSnapshot(s=>{rows=s.docs.map(d=>({id:d.id,...d.data()}));ui()},()=>{})}
-  }catch(e){}
-})();
+    const {error}=await supabaseClient.from("rsvps").insert(payload);
+    if(error) throw error;
+    done(attendance==="sim"
+      ?"Presença confirmada! O chefão já está te esperando. 💙👑"
+      :"Obrigado por avisar! Sentiremos sua falta. 💙");
+  }catch(error){
+    console.error("Erro ao salvar confirmação:",error);
+    $("er").textContent="Não consegui salvar sua confirmação. Confira sua conexão e tente novamente.";
+    $("go").disabled=false;
+    $("go").textContent="Enviar confirmação";
+  }
+};
 </script></body></html>
