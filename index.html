@@ -28,7 +28,7 @@ button.s{background:none;border:1px solid var(--bd);color:var(--tx);width:auto;p
 
 <section class="c" id="f">
   <h2>👑 Confirme sua presença</h2>
-  <p class="m">Preencha seus dados e informe quem estará com você.</p>
+  <p class="m">Preencha seus dados e confirme sua presença.</p>
   <label>Seu nome
     <input id="n" maxlength="60" autocomplete="name" placeholder="Nome e sobrenome">
   </label>
@@ -39,13 +39,6 @@ button.s{background:none;border:1px solid var(--bd);color:var(--tx);width:auto;p
   <div class="attendance-buttons" role="group" aria-label="Confirmação de presença">
     <button type="button" class="attend yes" id="yesBtn" aria-pressed="false">Sim, estarei lá</button>
     <button type="button" class="attend no" id="noBtn" aria-pressed="false">Não conseguirei ir</button>
-  </div>
-  <div id="companionsArea">
-    <div class="companions-head">
-      <div><b>Quem vai com você?</b><div class="m">Adicione os acompanhantes, um por vez.</div></div>
-    </div>
-    <div id="companions"></div>
-    <button type="button" class="add-btn" id="addCompanion">＋ Adicionar acompanhante</button>
   </div>
   <button id="go" type="button">Enviar confirmação</button>
   <p class="m" id="er" role="status"></p>
@@ -65,7 +58,7 @@ button.s{background:none;border:1px solid var(--bd);color:var(--tx);width:auto;p
 
 <section class="c" id="gifts">
   <h2>🎁 Sugestões de presente</h2>
-  <p>O que vale é o carinho! Escolha uma opção de presente para continuar. (Obrigatório)</p>
+  <p>O que vale é o carinho! Escolha uma opção de presente para continuar. <b>(Obrigatório)</b></p>
   <div class="gift-buttons gift-grid">
     <button type="button" class="gift" data-gift="roupa">👔<br>Roupa</button>
     <button type="button" class="gift" data-gift="brinquedo">🧸<br>Brinquedo</button>
@@ -75,7 +68,7 @@ button.s{background:none;border:1px solid var(--bd);color:var(--tx);width:auto;p
   <label id="giftDetailsLabel" style="display:none">Detalhes (opcional)
     <input id="giftDetails" maxlength="200" placeholder="Conte um pouco mais">
   </label>
-  <p class="m" id="giftDetail" aria-live="polite">Selecione uma das opções acima. A escolha é obrigatória para confirmar sua presença.</p>
+  <p class="m" id="giftDetail" aria-live="polite">Você pode escolher uma opção; ela será enviada junto com sua confirmação.</p>
 </section>
 
 <div class="c" id="ok" role="status"></div>
@@ -107,18 +100,7 @@ const SUPABASE_URL = "https://innvwcztefghqgaxgrgr.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_ZG4kfedxWgP9dc19KqRFIw_Vnyx4cnL";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-let companionCount=0, attendance=null, selectedGift=null;
-
-function addCompanion(value=""){
-  companionCount++;
-  const row=document.createElement("div");row.className="companion-row";
-  const input=document.createElement("input");input.type="text";input.maxLength=60;
-  input.placeholder="Nome do acompanhante";input.value=value;input.className="companion-name";
-  input.setAttribute("aria-label","Nome do acompanhante");
-  const remove=document.createElement("button");remove.type="button";remove.className="remove";
-  remove.textContent="Remover";remove.onclick=()=>row.remove();
-  row.append(input,remove);$("companions").append(row);input.focus();
-}
+let attendance=null, selectedGift=null;
 
 $("jump").onclick=()=>$("f").scrollIntoView({behavior:"smooth",block:"start"});
 const heroImage=document.querySelector("main > img");
@@ -134,17 +116,14 @@ if(heroImage && "IntersectionObserver" in window){
   },{passive:true});
 }
 
-$("addCompanion").onclick=()=>addCompanion();
 
 function chooseAttendance(value){
   attendance=value;
   $("yesBtn").setAttribute("aria-pressed",String(value==="sim"));
   $("noBtn").setAttribute("aria-pressed",String(value==="nao"));
-  $("companionsArea").style.display=value==="sim"?"block":"none";
 }
 $("yesBtn").onclick=()=>chooseAttendance("sim");
 $("noBtn").onclick=()=>chooseAttendance("nao");
-$("companionsArea").style.display="none";
 
 // Opções de presente: o valor selecionado será salvo no campo "presente".
 document.querySelectorAll("[data-gift]").forEach(button=>{
@@ -171,29 +150,16 @@ function done(message){
 $("go").onclick=async()=>{
   const nome=$("n").value.trim();
   const telefone=$("ph").value.trim();
-  const acompanhantesNomes=[...document.querySelectorAll(".companion-name")]
-    .map(x=>x.value.trim()).filter(Boolean);
-
   $("er").textContent="";
   if(!nome){$("er").textContent="Digite seu nome.";return;}
   if(!attendance){$("er").textContent="Escolha uma das opções de presença.";return;}
   if(!telefone){$("er").textContent="Informe seu telefone para contato.";return;}
-  if(!selectedGift){
-    $("er").textContent="Escolha uma opção de presente para continuar.";
-    $("gifts").scrollIntoView({behavior:"smooth",block:"center"});
-    return;
-  }
-  if(attendance==="sim" &&
-     document.querySelectorAll(".companion-name").length>acompanhantesNomes.length){
-    $("er").textContent="Preencha o nome do acompanhante ou remova o campo vazio.";return;
-  }
+  if(!selectedGift){$("er").textContent="Escolha uma opção de presente para continuar.";$("gifts").scrollIntoView({behavior:"smooth",block:"center"});return;}
 
   const payload={
     nome,
     telefone,
     presenca:attendance,
-    acompanhantes:attendance==="sim"?acompanhantesNomes.length:0,
-    acompanhantes_nomes:attendance==="sim"?acompanhantesNomes.join(", "):null,
     presente:selectedGift,
     detalhes_presente:$("giftDetails").value.trim() || null
   };
